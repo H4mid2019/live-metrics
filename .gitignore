@@ -13,7 +13,11 @@ __pycache__/
 node_modules/
 web/dist/
 
+# Local Docker overrides (e.g. host port remaps to avoid local conflicts)
+docker-compose.override.yml
+
 # OS / editor
 .DS_Store
 .idea/
 .vscode/
+.claude/

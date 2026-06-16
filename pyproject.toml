@@ -7,10 +7,9 @@ requires-python = ">=3.12"
 authors = [{ name = "Hamidreza Darabi" }]
 license = { text = "MIT" }
 dependencies = [
-    "aiokafka>=0.12",
+    "aiokafka[lz4]>=0.12",
     "asyncpg>=0.30",
     "fastapi>=0.115",
-    "lz4>=4.3",
     "orjson>=3.10",
     "pydantic>=2.10",
     "pydantic-settings>=2.7",

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+from typing import Annotated
+
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -11,7 +14,9 @@ class Settings(BaseSettings):
 
     # --- Binance source ---
     binance_ws_base: str = "wss://stream.binance.com:9443/stream"
-    symbols: list[str] = ["btcusdt", "ethusdt", "solusdt", "bnbusdt"]
+    # NoDecode: take env vars verbatim so the validator below handles CSV or JSON;
+    # otherwise pydantic-settings eagerly json.loads() the raw string and rejects CSV.
+    symbols: Annotated[list[str], NoDecode] = ["btcusdt", "ethusdt", "solusdt", "bnbusdt"]
 
     # --- Redpanda / Kafka ---
     kafka_bootstrap: str = "localhost:19092"
@@ -27,7 +32,7 @@ class Settings(BaseSettings):
     # --- API ---
     api_host: str = "0.0.0.0"
     api_port: int = 8000
-    cors_origins: list[str] = ["http://localhost:5173"]
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
     # --- Tuning ---
     db_batch_size: int = 200
@@ -38,7 +43,10 @@ class Settings(BaseSettings):
     @classmethod
     def _split_csv(cls, v: object) -> object:
         """Accept either a JSON array or a plain comma-separated string from the env."""
-        if isinstance(v, str) and not v.strip().startswith("["):
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("["):
+                return json.loads(v)
             return [item.strip() for item in v.split(",") if item.strip()]
         return v
 
