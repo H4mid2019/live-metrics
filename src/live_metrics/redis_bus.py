@@ -44,6 +44,8 @@ class RedisBus:
                 "v": round(candle.volume, 6),
                 "vwap": round(candle.vwap, 6),
                 "n": candle.trades,
+                "bv": round(candle.buy_volume, 6),
+                "sv": round(candle.sell_volume, 6),
             },
         }
         data = orjson.dumps(payload)

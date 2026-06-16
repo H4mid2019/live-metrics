@@ -7,6 +7,8 @@ export interface CandleMsg {
   v: number
   vwap: number
   n: number
+  bv: number // taker-buy volume
+  sv: number // taker-sell volume
 }
 
 export interface Tick {
@@ -32,4 +34,11 @@ export interface HistCandle {
   l: number
   c: number
   v: number
+  vwap: number
+  bv: number // taker-buy volume
+  sv: number // taker-sell volume
 }
+
+// The shared shape used by the indicator math: history rows and live candle ticks
+// both satisfy it (open/high/low aren't needed by any indicator we compute).
+export type IndicatorBar = Pick<HistCandle, 't' | 'c' | 'v' | 'vwap' | 'bv' | 'sv'>

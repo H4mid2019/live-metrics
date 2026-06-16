@@ -43,8 +43,9 @@ async def run_async() -> None:
                 (ts, symbol, price, qty, int(rec["trade_id"]), bool(rec["is_buyer_maker"]))
             )
 
-            current, closed = agg.add(symbol, price, qty, ts)
-            await bus.publish_tick(symbol, price, qty, ts, rec["is_buyer_maker"], current)
+            maker = bool(rec["is_buyer_maker"])
+            current, closed = agg.add(symbol, price, qty, ts, maker)
+            await bus.publish_tick(symbol, price, qty, ts, maker, current)
             if closed is not None:
                 await db.upsert_candle(closed)
 

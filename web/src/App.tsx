@@ -1,18 +1,29 @@
 import { useEffect, useState } from 'react'
 import { CandleChart } from './CandleChart'
+import { INDICATORS, type IndicatorId } from './indicators'
 import { useLive } from './useLive'
 
 const FALLBACK_SYMBOLS = ['btcusdt', 'ethusdt', 'solusdt', 'bnbusdt']
 
 function fmt(n: number | null, digits = 2): string {
-  if (n === null) return '—'
+  if (n === null) return '-'
   return n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 export default function App() {
   const [symbols, setSymbols] = useState<string[]>(FALLBACK_SYMBOLS)
   const [symbol, setSymbol] = useState(FALLBACK_SYMBOLS[0])
+  const [indicators, setIndicators] = useState<Record<IndicatorId, boolean>>({
+    sma: false,
+    ema: true,
+    vwap: true,
+    rsi: false,
+    cvd: true,
+    vpin: false,
+  })
   const { connected, price, prevPrice, candle, trades } = useLive(symbol)
+
+  const toggle = (id: IndicatorId) => setIndicators((s) => ({ ...s, [id]: !s[id] }))
 
   useEffect(() => {
     fetch('/api/symbols')
@@ -58,11 +69,33 @@ export default function App() {
         <Stat label="Price" value={fmt(price)} accent={up ? 'up' : 'down'} />
         <Stat label="1m VWAP" value={fmt(candle?.vwap ?? null)} />
         <Stat label="1m Volume" value={fmt(candle?.v ?? null, 3)} />
-        <Stat label="1m Trades" value={candle ? String(candle.n) : '—'} />
+        <Stat label="1m Trades" value={candle ? String(candle.n) : '-'} />
       </section>
 
       <section className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-3">
-        <CandleChart symbol={symbol} liveCandle={candle} />
+        <div className="mb-3 flex flex-wrap gap-2">
+          {INDICATORS.map((ind) => {
+            const on = indicators[ind.id]
+            return (
+              <button
+                key={ind.id}
+                onClick={() => toggle(ind.id)}
+                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                  on
+                    ? 'bg-neutral-700/60 text-neutral-100 ring-1 ring-neutral-600'
+                    : 'bg-neutral-800/40 text-neutral-500 hover:bg-neutral-700/40'
+                }`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: on ? ind.color : '#3a4250' }}
+                />
+                {ind.label}
+              </button>
+            )
+          })}
+        </div>
+        <CandleChart symbol={symbol} liveCandle={candle} enabled={indicators} />
       </section>
 
       <section className="mt-4 rounded-xl border border-neutral-800 bg-neutral-900/40 p-3">

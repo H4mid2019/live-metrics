@@ -26,18 +26,23 @@ SELECT create_hypertable('trades', 'ts', if_not_exists => TRUE);
 CREATE INDEX IF NOT EXISTS trades_symbol_ts ON trades (symbol, ts DESC);
 
 CREATE TABLE IF NOT EXISTS candles (
-    symbol  text             NOT NULL,
-    bucket  timestamptz      NOT NULL,
-    open    double precision NOT NULL,
-    high    double precision NOT NULL,
-    low     double precision NOT NULL,
-    close   double precision NOT NULL,
-    volume  double precision NOT NULL,
-    trades  integer          NOT NULL,
-    vwap    double precision NOT NULL,
+    symbol      text             NOT NULL,
+    bucket      timestamptz      NOT NULL,
+    open        double precision NOT NULL,
+    high        double precision NOT NULL,
+    low         double precision NOT NULL,
+    close       double precision NOT NULL,
+    volume      double precision NOT NULL,
+    trades      integer          NOT NULL,
+    vwap        double precision NOT NULL,
+    buy_volume  double precision NOT NULL DEFAULT 0,
+    sell_volume double precision NOT NULL DEFAULT 0,
     PRIMARY KEY (symbol, bucket)
 );
 SELECT create_hypertable('candles', 'bucket', if_not_exists => TRUE);
+-- Order-flow columns added after the initial schema; keep upgrades of existing DBs idempotent.
+ALTER TABLE candles ADD COLUMN IF NOT EXISTS buy_volume  double precision NOT NULL DEFAULT 0;
+ALTER TABLE candles ADD COLUMN IF NOT EXISTS sell_volume double precision NOT NULL DEFAULT 0;
 """
 
 
@@ -76,21 +81,25 @@ class Database:
         async with self.pool.acquire() as con:
             await con.execute(
                 """
-                INSERT INTO candles (symbol, bucket, open, high, low, close, volume, trades, vwap)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                INSERT INTO candles
+                    (symbol, bucket, open, high, low, close, volume, trades, vwap,
+                     buy_volume, sell_volume)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                 ON CONFLICT (symbol, bucket) DO UPDATE SET
                     high = EXCLUDED.high, low = EXCLUDED.low, close = EXCLUDED.close,
-                    volume = EXCLUDED.volume, trades = EXCLUDED.trades, vwap = EXCLUDED.vwap
+                    volume = EXCLUDED.volume, trades = EXCLUDED.trades, vwap = EXCLUDED.vwap,
+                    buy_volume = EXCLUDED.buy_volume, sell_volume = EXCLUDED.sell_volume
                 """,
                 c.symbol, _to_dt(c.bucket), c.open, c.high, c.low, c.close,
-                c.volume, c.trades, c.vwap,
+                c.volume, c.trades, c.vwap, c.buy_volume, c.sell_volume,
             )
 
     async def candles(self, symbol: str, limit: int = 240) -> list[dict]:
         rows = await self.pool.fetch(
             """
             SELECT extract(epoch FROM bucket)::bigint AS t,
-                   open AS o, high AS h, low AS l, close AS c, volume AS v
+                   open AS o, high AS h, low AS l, close AS c, volume AS v,
+                   vwap, buy_volume AS bv, sell_volume AS sv
             FROM candles WHERE symbol = $1 ORDER BY bucket DESC LIMIT $2
             """,
             symbol, limit,
