@@ -1,12 +1,7 @@
 # live-metrics
 
-Real-time crypto trade analytics. Streams live trades from **Binance**, runs them
-through an **event-driven pipeline**, and renders a **live candlestick dashboard** in
-the browser — with full history persisted to a time-series database.
-
-> Built to demonstrate a production-shaped real-time data path end to end:
-> durable event backbone, stateful stream processing, low-latency fan-out, and a
-> reactive UI.
+Streams live trades from Binance through an event-driven pipeline and renders a live
+candlestick dashboard in the browser, with full history kept in a time-series database.
 
 ```
 Binance WS  ──►  ingestor  ──►  Redpanda  ──►  processor  ──┬──►  TimescaleDB (history)
@@ -17,28 +12,28 @@ Binance WS  ──►  ingestor  ──►  Redpanda  ──►  processor  ─�
 
 | Concern | Choice | Reasoning |
 | --- | --- | --- |
-| Event backbone | **Redpanda** | Kafka-API compatible, single binary, no ZooKeeper — same code as Kafka, far lighter to run. |
-| Storage | **TimescaleDB** | Trades are time-series, not documents. Hypertables + time-bucketing fit far better than a search engine. |
-| Real-time fan-out | **Redis pub/sub** | Sub-millisecond broadcast from the processor to every connected WebSocket client, plus a latest-state cache. |
-| API / sockets | **FastAPI** | Async-native, first-class WebSockets, typed. |
-| Charts | **lightweight-charts** | TradingView's library — the standard for financial candlesticks. |
+| Event backbone | **Redpanda** | Kafka-API compatible, single binary, no ZooKeeper. Same client code as Kafka, less to run locally. |
+| Storage | **TimescaleDB** | Trades are time-series. Hypertables and time-bucketing fit better here than a document or search store. |
+| Real-time fan-out | **Redis pub/sub** | Broadcasts candle updates from the processor to every connected WebSocket client, and caches the latest per-symbol state. |
+| API / sockets | **FastAPI** | Async, typed, with WebSocket support built in. |
+| Charts | **lightweight-charts** | TradingView's charting library, built for financial candlesticks. |
 | Packaging | **uv + pyproject.toml** | Fast, reproducible installs; no `requirements.txt`. |
 
-Elasticsearch was intentionally *not* used: for OHLCV time-series, TimescaleDB is the
-correct tool. Picking the right datastore is part of the point.
+TimescaleDB is used here instead of Elasticsearch on purpose: OHLCV data is time-series,
+so a hypertable is a better fit than a search index.
 
 ## Components
 
-- **ingestor** (`lm-ingestor`) — connects to the Binance combined trade stream, normalizes
+- **ingestor** (`lm-ingestor`) - connects to the Binance combined trade stream, normalizes
   each event, and publishes to Redpanda keyed by symbol (preserving per-symbol order).
-- **processor** (`lm-processor`) — consumes trades, builds 1-minute OHLCV candles in memory,
+- **processor** (`lm-processor`) - consumes trades, builds 1-minute OHLCV candles in memory,
   batch-writes raw trades to TimescaleDB (via `COPY`), upserts closed candles, and broadcasts
   live updates over Redis.
-- **api** (`lm-api`) — FastAPI service exposing REST history/stats plus a `/ws` WebSocket that
+- **api** (`lm-api`) - FastAPI service exposing REST history/stats plus a `/ws` WebSocket that
   fans out live ticks and candle updates.
-- **web** — React + Vite dashboard with a live candlestick chart, stats, and a trade tape.
+- **web** - React + Vite dashboard with a live candlestick chart, stats, and a trade tape.
 
-## Quick start (Docker — everything)
+## Quick start (Docker - everything)
 
 ```bash
 cp .env.example .env
