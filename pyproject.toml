@@ -1,0 +1,50 @@
+[project]
+name = "live-metrics"
+version = "0.1.0"
+description = "Real-time crypto trade analytics pipeline: Binance WS -> Redpanda -> TimescaleDB + Redis -> live dashboard"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Hamidreza Darabi" }]
+license = { text = "MIT" }
+dependencies = [
+    "aiokafka>=0.12",
+    "asyncpg>=0.30",
+    "fastapi>=0.115",
+    "lz4>=4.3",
+    "orjson>=3.10",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+    "redis>=5.2",
+    "uvicorn[standard]>=0.34",
+    "websockets>=14",
+]
+
+[project.scripts]
+lm-ingestor = "live_metrics.ingestor.main:run"
+lm-processor = "live_metrics.processor.main:run"
+lm-api = "live_metrics.api.main:run"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/live_metrics"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
